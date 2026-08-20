@@ -24,6 +24,7 @@ export default function FlappyBirdPage() {
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+    const context = ctx;
 
     const state = {
       birdY: HEIGHT / 2,
@@ -90,33 +91,33 @@ export default function FlappyBirdPage() {
     }
 
     function draw() {
-      ctx.clearRect(0, 0, WIDTH, HEIGHT);
+      context.clearRect(0, 0, WIDTH, HEIGHT);
 
-      ctx.fillStyle = "#4ade80";
+      context.fillStyle = "#4ade80";
       for (const pipe of state.pipes) {
         const topHeight = pipe.gapY - PIPE_GAP / 2;
         const bottomY = pipe.gapY + PIPE_GAP / 2;
-        ctx.fillRect(pipe.x, 0, PIPE_WIDTH, topHeight);
-        ctx.fillRect(pipe.x, bottomY, PIPE_WIDTH, HEIGHT - bottomY);
+        context.fillRect(pipe.x, 0, PIPE_WIDTH, topHeight);
+        context.fillRect(pipe.x, bottomY, PIPE_WIDTH, HEIGHT - bottomY);
       }
 
-      ctx.fillStyle = "#facc15";
-      ctx.beginPath();
-      ctx.arc(BIRD_X, state.birdY, BIRD_SIZE / 2, 0, Math.PI * 2);
-      ctx.fill();
+      context.fillStyle = "#facc15";
+      context.beginPath();
+      context.arc(BIRD_X, state.birdY, BIRD_SIZE / 2, 0, Math.PI * 2);
+      context.fill();
 
-      ctx.fillStyle = "#000";
-      ctx.font = "bold 28px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(String(state.score), WIDTH / 2, 60);
+      context.fillStyle = "#000";
+      context.font = "bold 28px sans-serif";
+      context.textAlign = "center";
+      context.fillText(String(state.score), WIDTH / 2, 60);
 
       if (state.status === "ready") {
-        ctx.font = "20px sans-serif";
-        ctx.fillText("Click or press space to start", WIDTH / 2, HEIGHT / 2);
+        context.font = "20px sans-serif";
+        context.fillText("Click or press space to start", WIDTH / 2, HEIGHT / 2);
       }
       if (state.status === "gameover") {
-        ctx.font = "20px sans-serif";
-        ctx.fillText("Game Over — click to restart", WIDTH / 2, HEIGHT / 2);
+        context.font = "20px sans-serif";
+        context.fillText("Game Over — click to restart", WIDTH / 2, HEIGHT / 2);
       }
     }
 
