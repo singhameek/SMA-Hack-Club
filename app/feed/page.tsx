@@ -78,6 +78,7 @@ export default function FeedPage() {
       <nav className="fixed top-0 w-full bg-zinc-900 border-b border-zinc-800 px-6 py-4 flex justify-between items-center z-50">
         <h1 className="text-xl font-bold text-violet-400">Nova Elite</h1>
         <div className="flex gap-4 items-center">
+          <button onClick={() => window.location.href = '/games'} className="text-zinc-400 hover:text-white text-sm">Games</button>
           <button onClick={() => window.location.href = '/reels'} className="text-zinc-400 hover:text-white text-sm">Reels</button>
           <button onClick={() => window.location.href = '/messages'} className="text-zinc-400 hover:text-white text-sm">Messages</button>
           <button onClick={() => window.location.href = '/search'} className="text-zinc-400 hover:text-white text-sm">Search</button>
