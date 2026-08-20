@@ -1,162 +1,125 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import Leaderboard from '../Leaderboard'
+import { submitScore } from '../../../lib/useGameScore'
 
-const GRID = 20
-const CELL = 20
-const SIZE = GRID * CELL
+const HOLE_COUNT = 9
+const GAME_DURATION = 30
 
-type Point = { x: number; y: number }
+export default function WhackAMolePage() {
+  const [activeHole, setActiveHole] = useState<number | null>(null)
+  const [score, setScore] = useState(0)
+  const [timeLeft, setTimeLeft] = useState(GAME_DURATION)
+  const [status, setStatus] = useState<'ready' | 'playing' | 'gameover'>('ready')
 
-export default function SnakePage() {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const scoreRef = useRef(0)
+  const moleTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const countdownInterval = useRef<ReturnType<typeof setInterval> | null>(null)
 
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
-    const context = ctx
+  const stopTimers = () => {
+    if (moleTimeout.current) clearTimeout(moleTimeout.current)
+    if (countdownInterval.current) clearInterval(countdownInterval.current)
+  }
 
-    const state = {
-      snake: [{ x: 10, y: 10 }] as Point[],
-      direction: { x: 1, y: 0 },
-      nextDirection: { x: 1, y: 0 },
-      food: { x: 5, y: 5 } as Point,
-      score: 0,
-      status: 'ready' as 'ready' | 'playing' | 'gameover',
-      tickAccumulator: 0,
-    }
+  const spawnMole = () => {
+    const hole = Math.floor(Math.random() * HOLE_COUNT)
+    setActiveHole(hole)
 
-    function randomFood(): Point {
-      let point: Point
-      do {
-        point = {
-          x: Math.floor(Math.random() * GRID),
-          y: Math.floor(Math.random() * GRID),
+    moleTimeout.current = setTimeout(() => {
+      setActiveHole(null)
+      moleTimeout.current = setTimeout(spawnMole, 200 + Math.random() * 400)
+    }, 500 + Math.random() * 500)
+  }
+
+  const endGame = () => {
+    stopTimers()
+    setStatus('gameover')
+    setActiveHole(null)
+    void submitScore('whack-a-mole', scoreRef.current)
+  }
+
+  const start = () => {
+    stopTimers()
+    scoreRef.current = 0
+    setScore(0)
+    setTimeLeft(GAME_DURATION)
+    setStatus('playing')
+    spawnMole()
+
+    countdownInterval.current = setInterval(() => {
+      setTimeLeft((time) => {
+        if (time <= 1) {
+          endGame()
+          return 0
         }
-      } while (state.snake.some((s) => s.x === point.x && s.y === point.y))
-      return point
-    }
-
-    function reset() {
-      state.snake = [{ x: 10, y: 10 }]
-      state.direction = { x: 1, y: 0 }
-      state.nextDirection = { x: 1, y: 0 }
-      state.food = randomFood()
-      state.score = 0
-      state.status = 'playing'
-    }
-
-    function handleKey(e: KeyboardEvent) {
-      const { x, y } = state.direction
-      if (e.code === 'ArrowUp' && y === 0) state.nextDirection = { x: 0, y: -1 }
-      else if (e.code === 'ArrowDown' && y === 0) state.nextDirection = { x: 0, y: 1 }
-      else if (e.code === 'ArrowLeft' && x === 0) state.nextDirection = { x: -1, y: 0 }
-      else if (e.code === 'ArrowRight' && x === 0) state.nextDirection = { x: 1, y: 0 }
-      else if (e.code === 'Space') {
-        if (state.status !== 'playing') reset()
-      }
-    }
-
-    function handleClick() {
-      if (state.status !== 'playing') reset()
-    }
-
-    window.addEventListener('keydown', handleKey)
-    canvas.addEventListener('click', handleClick)
-
-    function update() {
-      if (state.status !== 'playing') return
-      state.direction = state.nextDirection
-      const head = state.snake[0]
-      const newHead = { x: head.x + state.direction.x, y: head.y + state.direction.y }
-
-      if (
-        newHead.x < 0 || newHead.x >= GRID ||
-        newHead.y < 0 || newHead.y >= GRID ||
-        state.snake.some((s) => s.x === newHead.x && s.y === newHead.y)
-      ) {
-        state.status = 'gameover'
-        return
-      }
-
-      state.snake.unshift(newHead)
-      if (newHead.x === state.food.x && newHead.y === state.food.y) {
-        state.score += 1
-        state.food = randomFood()
-      } else {
-        state.snake.pop()
-      }
-    }
-
-    function draw() {
-      context.fillStyle = '#18181b'
-      context.fillRect(0, 0, SIZE, SIZE)
-
-      context.fillStyle = '#f43f5e'
-      context.fillRect(state.food.x * CELL, state.food.y * CELL, CELL - 1, CELL - 1)
-
-      context.fillStyle = '#8b5cf6'
-      state.snake.forEach((seg, i) => {
-        context.fillStyle = i === 0 ? '#a78bfa' : '#8b5cf6'
-        context.fillRect(seg.x * CELL, seg.y * CELL, CELL - 1, CELL - 1)
+        return time - 1
       })
+    }, 1000)
+  }
 
-      context.fillStyle = '#fff'
-      context.font = 'bold 20px sans-serif'
-      context.textAlign = 'center'
-      context.fillText(String(state.score), SIZE / 2, 30)
+  useEffect(() => stopTimers, [])
 
-      if (state.status !== 'playing') {
-        context.font = '16px sans-serif'
-        context.fillText(
-          state.status === 'ready' ? 'Click or press space to start' : 'Game Over — click to restart',
-          SIZE / 2,
-          SIZE / 2
-        )
-      }
-    }
+  const whack = (hole: number) => {
+    if (status !== 'playing' || hole !== activeHole) return
 
-    let frameId: number
-    const SPEED_MS = 120
-    let lastTime = 0
-
-    function loop(time: number) {
-      if (time - lastTime > SPEED_MS) {
-        update()
-        lastTime = time
-      }
-      draw()
-      frameId = requestAnimationFrame(loop)
-    }
-    frameId = requestAnimationFrame(loop)
-
-    return () => {
-      cancelAnimationFrame(frameId)
-      window.removeEventListener('keydown', handleKey)
-      canvas.removeEventListener('click', handleClick)
-    }
-  }, [])
+    scoreRef.current += 1
+    setScore(scoreRef.current)
+    setActiveHole(null)
+  }
 
   return (
     <div className="min-h-screen bg-black text-white">
-      <nav className="fixed top-0 w-full bg-zinc-900 border-b border-zinc-800 px-6 py-4 flex justify-between items-center z-50">
+      <nav className="fixed top-0 z-50 flex w-full items-center justify-between border-b border-zinc-800 bg-zinc-900 px-6 py-4">
         <h1 className="text-xl font-bold text-violet-400">Nova Elite</h1>
-        <button onClick={() => window.location.href = '/games'} className="text-zinc-400 hover:text-white text-sm">
+        <button
+          onClick={() => (window.location.href = '/games')}
+          className="text-sm text-zinc-400 hover:text-white"
+        >
           ← Games
         </button>
       </nav>
 
-      <div className="min-h-screen flex flex-col items-center justify-center pt-16">
-        <canvas
-          ref={canvasRef}
-          width={SIZE}
-          height={SIZE}
-          className="border-4 border-black"
-        />
-        <p className="text-zinc-500 text-sm mt-4">Arrow keys to move, space/click to start</p>
-      </div>
+      <main className="mx-auto flex max-w-sm flex-col items-center px-4 pb-8 pt-28">
+        <h2 className="mb-2 text-2xl font-bold">Whack-a-Mole</h2>
+
+        <div className="mb-4 flex gap-6 text-sm text-zinc-400">
+          <span>Score: {score}</span>
+          <span>Time: {timeLeft}s</span>
+        </div>
+
+        <div className="mb-4 grid grid-cols-3 gap-3">
+          {Array.from({ length: HOLE_COUNT }).map((_, index) => (
+            <button
+              key={index}
+              onClick={() => whack(index)}
+              className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-4 border-zinc-800 bg-zinc-900 text-4xl"
+            >
+              {activeHole === index && status === 'playing' ? '🐹' : ''}
+            </button>
+          ))}
+        </div>
+
+        {status === 'gameover' && (
+          <p className="mb-4 font-semibold text-emerald-400">
+            Final score: {score}!
+          </p>
+        )}
+
+        <button
+          onClick={start}
+          disabled={status === 'playing'}
+          className="rounded-lg bg-violet-600 px-4 py-2 text-sm text-white transition hover:bg-violet-700 disabled:bg-zinc-700"
+        >
+          {status === 'ready'
+            ? 'Start'
+            : status === 'playing'
+              ? 'Playing…'
+              : 'Play Again'}
+        </button>
+
+        <Leaderboard game="whack-a-mole" />
+      </main>
     </div>
   )
 }
